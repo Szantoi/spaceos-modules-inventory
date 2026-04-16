@@ -1,0 +1,27 @@
+using SpaceOS.Modules.Inventory.Domain.Aggregates;
+
+namespace SpaceOS.Modules.Inventory.Domain.Interfaces;
+
+public interface IInventoryRepository
+{
+    // MaterialCatalog
+    Task<MaterialCatalog?> GetMaterialCatalogByTypeAsync(string materialType, CancellationToken ct = default);
+    Task<IReadOnlyList<MaterialCatalog>> GetAllMaterialCatalogsAsync(CancellationToken ct = default);
+
+    // PanelStock
+    Task<IReadOnlyList<PanelStock>> GetStockByMaterialTypeAsync(string materialType, CancellationToken ct = default);
+    Task AddPanelStockAsync(PanelStock stock, CancellationToken ct = default);
+    Task<PanelStock?> GetPanelStockByIdAsync(Guid id, CancellationToken ct = default);
+
+    // Offcut
+    Task<IReadOnlyList<Offcut>> GetAvailableOffcutsByMaterialTypeAsync(string materialType, CancellationToken ct = default);
+    Task AddOffcutAsync(Offcut offcut, CancellationToken ct = default);
+    Task<Offcut?> GetOffcutByIdAsync(Guid id, CancellationToken ct = default);
+
+    // StockMovement
+    Task AddStockMovementAsync(StockMovement movement, CancellationToken ct = default);
+    Task<IReadOnlyList<StockMovement>> GetMovementsByMaterialTypeAndDateRangeAsync(
+        string materialType, DateTime from, DateTime to, CancellationToken ct = default);
+
+    Task SaveChangesAsync(CancellationToken ct = default);
+}

@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "fuc0erU8sfANYZEPN5x65XnKq31TwBrfZMpGB3OuIOY=",
+  "Source": "SpaceOS.Modules.Inventory.Api",
+  "BasePath": "_content/SpaceOS.Modules.Inventory.Api",
+  "Mode": "Default",
+  "ManifestType": "Publish",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}

@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="../build/SpaceOS.Modules.Inventory.Api.props" />
+</Project>

@@ -1,0 +1,11 @@
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/bin/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.deps.json
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/bin/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.dll
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/bin/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.pdb
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.GeneratedMSBuildEditorConfig.editorconfig
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.AssemblyInfoInputs.cache
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.AssemblyInfo.cs
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.csproj.CoreCompileInputs.cache
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.dll
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/refint/SpaceOS.Modules.Inventory.Contracts.dll
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/SpaceOS.Modules.Inventory.Contracts.pdb
+/opt/spaceos/spaceos-modules-cutting/src/SpaceOS.Modules.Inventory.Contracts/obj/Release/net8.0/ref/SpaceOS.Modules.Inventory.Contracts.dll

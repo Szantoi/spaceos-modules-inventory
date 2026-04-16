@@ -18,6 +18,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapInventoryEndpoints();
+app.MapInternalInventoryEndpoints();
 app.Run();
 
 public partial class Program { }

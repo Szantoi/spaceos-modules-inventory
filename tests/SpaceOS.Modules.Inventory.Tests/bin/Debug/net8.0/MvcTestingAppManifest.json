@@ -1,7 +1,0 @@
-{
-  "SpaceOS.Modules.Inventory.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/opt\/spaceos\/spaceos-modules-inventory\/src\/SpaceOS.Modules.Inventory.Api",
-  "SpaceOS.Modules.Inventory.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/opt\/spaceos\/spaceos-modules-inventory\/src\/SpaceOS.Modules.Inventory.Application",
-  "SpaceOS.Modules.Inventory.Contracts, Version=1.1.0.0, Culture=neutral, PublicKeyToken=null": "\/opt\/spaceos\/spaceos-modules-inventory\/src\/SpaceOS.Modules.Inventory.Contracts",
-  "SpaceOS.Modules.Inventory.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/opt\/spaceos\/spaceos-modules-inventory\/src\/SpaceOS.Modules.Inventory.Domain",
-  "SpaceOS.Modules.Inventory.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "\/opt\/spaceos\/spaceos-modules-inventory\/src\/SpaceOS.Modules.Inventory.Infrastructure"
-}

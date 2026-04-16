@@ -14,12 +14,17 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         string connectionString)
     {
-        services.AddDbContext<InventoryDbContext>(options =>
+        services.AddHttpContextAccessor();
+        services.AddSingleton<TenantSessionInterceptor>();
+
+        services.AddDbContext<InventoryDbContext>((sp, options) =>
+        {
             options.UseNpgsql(connectionString, npg =>
-                npg.MigrationsHistoryTable("__EFMigrationsHistory", "spaceos_inventory")));
+                npg.MigrationsHistoryTable("__EFMigrationsHistory", "spaceos_inventory"));
+            options.AddInterceptors(sp.GetRequiredService<TenantSessionInterceptor>());
+        });
 
         services.AddScoped<IInventoryRepository, InventoryRepository>();
-        services.AddHttpContextAccessor();
         services.AddScoped<IHttpContextTenantAccessor, HttpContextTenantAccessor>();
         services.AddScoped<IInventoryProvider, InventoryProviderAdapter>();
 

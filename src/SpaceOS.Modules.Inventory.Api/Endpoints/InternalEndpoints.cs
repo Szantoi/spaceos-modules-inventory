@@ -62,6 +62,18 @@ public static class InternalEndpoints
                     statusCode: 403);
             }
 
+            // Set tenant GUC manually — no Bearer token in internal calls, so
+            // TenantSessionInterceptor cannot derive it from JWT claims.
+            // Guard: IsRelational() is false for InMemory provider (tests).
+            if (db.Database.IsRelational())
+            {
+#pragma warning disable EF1002 // tenantGuid is a validated Guid, not user-controlled string
+                await db.Database.ExecuteSqlRawAsync(
+                    $"SELECT set_config('app.current_tenant_id', '{tenantGuid}', false)",
+                    ct).ConfigureAwait(false);
+#pragma warning restore EF1002
+            }
+
             // Delete in FK-safe order: StockMovements → Offcuts → PanelStocks
             var movementsToDelete = await db.StockMovements
                 .Where(x => x.TenantId == tenantGuid)

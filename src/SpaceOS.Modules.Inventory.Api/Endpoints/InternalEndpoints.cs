@@ -62,42 +62,51 @@ public static class InternalEndpoints
                     statusCode: 403);
             }
 
-            // Set tenant GUC manually — no Bearer token in internal calls, so
-            // TenantSessionInterceptor cannot derive it from JWT claims.
-            // Guard: IsRelational() is false for InMemory provider (tests).
+            // Pin a single connection so set_config and all deletes share the
+            // same physical connection — prevents pool GUC contamination (22P02).
+            // IsRelational() is false for InMemory provider (tests): skip there.
             if (db.Database.IsRelational())
+                await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+
+            int stockMovements, offcuts, panelStocks;
+            try
             {
-#pragma warning disable EF1002 // tenantGuid is a validated Guid, not user-controlled string
-                await db.Database.ExecuteSqlRawAsync(
-                    $"SELECT set_config('app.current_tenant_id', '{tenantGuid}', false)",
-                    ct).ConfigureAwait(false);
-#pragma warning restore EF1002
+                // Set tenant GUC manually — no Bearer token in internal calls.
+                if (db.Database.IsRelational())
+                    await db.Database.ExecuteSqlRawAsync(
+                        "SELECT set_config('app.current_tenant_id', {0}, false)",
+                        tenantGuid.ToString()).ConfigureAwait(false);
+
+                // Delete in FK-safe order: StockMovements → Offcuts → PanelStocks
+                var movementsToDelete = await db.StockMovements
+                    .Where(x => x.TenantId == tenantGuid)
+                    .ToListAsync(ct)
+                    .ConfigureAwait(false);
+                db.StockMovements.RemoveRange(movementsToDelete);
+
+                var offcutsToDelete = await db.Offcuts
+                    .Where(x => x.TenantId == tenantGuid)
+                    .ToListAsync(ct)
+                    .ConfigureAwait(false);
+                db.Offcuts.RemoveRange(offcutsToDelete);
+
+                var panelStocksToDelete = await db.PanelStocks
+                    .Where(x => x.TenantId == tenantGuid)
+                    .ToListAsync(ct)
+                    .ConfigureAwait(false);
+                db.PanelStocks.RemoveRange(panelStocksToDelete);
+
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+                stockMovements = movementsToDelete.Count;
+                offcuts = offcutsToDelete.Count;
+                panelStocks = panelStocksToDelete.Count;
             }
-
-            // Delete in FK-safe order: StockMovements → Offcuts → PanelStocks
-            var movementsToDelete = await db.StockMovements
-                .Where(x => x.TenantId == tenantGuid)
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-            db.StockMovements.RemoveRange(movementsToDelete);
-
-            var offcutsToDelete = await db.Offcuts
-                .Where(x => x.TenantId == tenantGuid)
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-            db.Offcuts.RemoveRange(offcutsToDelete);
-
-            var panelStocksToDelete = await db.PanelStocks
-                .Where(x => x.TenantId == tenantGuid)
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-            db.PanelStocks.RemoveRange(panelStocksToDelete);
-
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-
-            var stockMovements = movementsToDelete.Count;
-            var offcuts = offcutsToDelete.Count;
-            var panelStocks = panelStocksToDelete.Count;
+            finally
+            {
+                if (db.Database.IsRelational())
+                    await db.Database.CloseConnectionAsync().ConfigureAwait(false);
+            }
 
             logger.LogInformation(
                 "InternalDeleteByTenant: tenant {TenantId} reset — deleted {StockMovements} stockMovements, {Offcuts} offcuts, {PanelStocks} panelStocks",

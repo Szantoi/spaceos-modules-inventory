@@ -35,6 +35,14 @@ internal sealed class TenantSessionInterceptor : DbConnectionInterceptor
         ConnectionEventData eventData,
         InterceptionResult result)
     {
+        var tenantId = ResolveTenantId();
+        if (string.IsNullOrWhiteSpace(tenantId))
+        {
+            // Internal call (no JWT) — do not reset GUC, the session-level
+            // set_config from InternalEndpoints must remain intact.
+            return await base.ConnectionClosingAsync(connection, eventData, result).ConfigureAwait(false);
+        }
+
         await SetConfigAsync(connection, PgConfigKey, string.Empty, CancellationToken.None).ConfigureAwait(false);
         return await base.ConnectionClosingAsync(connection, eventData, result).ConfigureAwait(false);
     }

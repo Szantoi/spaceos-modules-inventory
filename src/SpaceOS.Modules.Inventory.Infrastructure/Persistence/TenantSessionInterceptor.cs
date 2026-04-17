@@ -18,7 +18,15 @@ internal sealed class TenantSessionInterceptor : DbConnectionInterceptor
         CancellationToken ct)
     {
         var tenantId = ResolveTenantId();
-        await SetConfigAsync(connection, PgConfigKey, tenantId ?? string.Empty, ct).ConfigureAwait(false);
+        if (tenantId is null)
+        {
+            // No JWT (e.g. internal endpoint) — skip GUC write so the
+            // caller's session-level set_config remains in effect.
+            await base.ConnectionOpenedAsync(connection, eventData, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await SetConfigAsync(connection, PgConfigKey, tenantId, ct).ConfigureAwait(false);
         await base.ConnectionOpenedAsync(connection, eventData, ct).ConfigureAwait(false);
     }
 

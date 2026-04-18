@@ -2,9 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceOS.Modules.Inventory.Contracts.Providers;
 using SpaceOS.Modules.Inventory.Domain.Interfaces;
+using SpaceOS.Modules.Inventory.Domain.Services;
 using SpaceOS.Modules.Inventory.Infrastructure.Adapters;
 using SpaceOS.Modules.Inventory.Infrastructure.Persistence;
 using SpaceOS.Modules.Inventory.Infrastructure.Repositories;
+using SpaceOS.Modules.Inventory.Infrastructure.Services;
 
 namespace SpaceOS.Modules.Inventory.Infrastructure.Extensions;
 
@@ -27,6 +29,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<IHttpContextTenantAccessor, HttpContextTenantAccessor>();
         services.AddScoped<IInventoryProvider, InventoryProviderAdapter>();
+
+        // Domain services used by reservation handlers
+        services.AddSingleton<IModuleRegistry, HardcodedModuleRegistry>();
+        services.AddSingleton<ConsumerContextValidator>();
+
+        // Worker infrastructure
+        services.AddSingleton<IWorkerHeartbeatStore, InMemoryWorkerHeartbeatStore>();
+        services.AddHostedService<ReservationCleanupWorker>();
 
         return services;
     }

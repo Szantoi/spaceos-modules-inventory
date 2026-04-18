@@ -91,6 +91,48 @@ namespace SpaceOS.Modules.Inventory.Infrastructure.Migrations
                 b.HasIndex("TenantId", "OccurredAt");
                 b.ToTable("StockMovements", "spaceos_inventory");
             });
+
+            modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.Reservation", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                b.Property<Guid>("TenantId").IsRequired().HasColumnType("uuid");
+                b.Property<Guid>("CorrelationId").IsRequired().HasColumnType("uuid");
+                b.Property<string>("ConsumerModule").IsRequired().HasMaxLength(50).HasColumnType("character varying(50)");
+                b.Property<string>("ConsumerContextJson").IsRequired(false).HasColumnType("jsonb");
+                b.Property<Guid?>("CreatedByUserId").IsRequired(false).HasColumnType("uuid");
+                b.Property<DateTimeOffset>("CreatedAt").IsRequired().HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("ExpiresAt").IsRequired().HasColumnType("timestamp with time zone");
+                b.Property<int>("Status").IsRequired().HasColumnType("integer");
+                b.Property<uint>("RowVersion").IsRowVersion().IsConcurrencyToken().HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate();
+                b.HasKey("Id");
+                b.HasIndex("TenantId", "CorrelationId");
+                b.ToTable("Reservations", "spaceos_inventory");
+            });
+
+            modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.ReservationItem", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                b.Property<Guid>("ReservationId").IsRequired().HasColumnType("uuid");
+                b.Property<Guid>("TenantId").IsRequired().HasColumnType("uuid");
+                b.Property<Guid>("StockItemId").IsRequired().HasColumnType("uuid");
+                b.Property<string>("MaterialCode").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+                b.Property<decimal>("QuantityReserved").HasPrecision(18, 4).HasColumnType("numeric(18,4)");
+                b.Property<decimal>("QuantityConsumed").HasPrecision(18, 4).HasDefaultValue(0m).HasColumnType("numeric(18,4)");
+                b.HasKey("Id");
+                b.HasIndex("TenantId");
+                b.HasIndex("StockItemId");
+                b.HasIndex("ReservationId");
+                b.ToTable("ReservationItems", "spaceos_inventory");
+            });
+
+            modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.ReservationItem", b =>
+            {
+                b.HasOne("SpaceOS.Modules.Inventory.Domain.Aggregates.Reservation", null)
+                 .WithMany()
+                 .HasForeignKey("ReservationId")
+                 .OnDelete(DeleteBehavior.Cascade)
+                 .IsRequired();
+            });
 #pragma warning restore 612, 618
         }
     }

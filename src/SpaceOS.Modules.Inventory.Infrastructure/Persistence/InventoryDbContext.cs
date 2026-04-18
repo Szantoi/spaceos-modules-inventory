@@ -12,6 +12,8 @@ public class InventoryDbContext : DbContext
     public DbSet<PanelStock> PanelStocks => Set<PanelStock>();
     public DbSet<Offcut> Offcuts => Set<Offcut>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<ReservationItem> ReservationItems => Set<ReservationItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,6 +22,8 @@ public class InventoryDbContext : DbContext
         modelBuilder.ApplyConfiguration(new PanelStockConfiguration());
         modelBuilder.ApplyConfiguration(new OffcutConfiguration());
         modelBuilder.ApplyConfiguration(new StockMovementConfiguration());
+        modelBuilder.ApplyConfiguration(new ReservationConfiguration());
+        modelBuilder.ApplyConfiguration(new ReservationItemConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

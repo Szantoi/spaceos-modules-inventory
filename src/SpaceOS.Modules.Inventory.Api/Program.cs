@@ -19,6 +19,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapInventoryEndpoints();
 app.MapInternalInventoryEndpoints();
+app.MapHealthChecks("/health");
 app.Run();
 
 public partial class Program { }

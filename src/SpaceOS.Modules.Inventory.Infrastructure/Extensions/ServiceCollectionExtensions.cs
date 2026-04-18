@@ -4,6 +4,7 @@ using SpaceOS.Modules.Inventory.Contracts.Providers;
 using SpaceOS.Modules.Inventory.Domain.Interfaces;
 using SpaceOS.Modules.Inventory.Domain.Services;
 using SpaceOS.Modules.Inventory.Infrastructure.Adapters;
+using SpaceOS.Modules.Inventory.Infrastructure.HealthChecks;
 using SpaceOS.Modules.Inventory.Infrastructure.Persistence;
 using SpaceOS.Modules.Inventory.Infrastructure.Repositories;
 using SpaceOS.Modules.Inventory.Infrastructure.Services;
@@ -37,6 +38,9 @@ public static class ServiceCollectionExtensions
         // Worker infrastructure
         services.AddSingleton<IWorkerHeartbeatStore, InMemoryWorkerHeartbeatStore>();
         services.AddHostedService<ReservationCleanupWorker>();
+
+        services.AddHealthChecks()
+            .AddCheck<InventoryHealthCheck>("inventory");
 
         return services;
     }

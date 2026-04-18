@@ -15,30 +15,30 @@ public class InventoryRepository : IInventoryRepository
         _db = db;
     }
 
-    // Normalize: strip spaces so "MDF18mm" matches DB value "MDF 18mm"
+    // Normalize: strip spaces so "MDF18mm" matches DB value "MDF 18mm".
+    // Comparison is done in-memory (after ToList) to avoid EF/Npgsql translation
+    // differences between InMemory and PostgreSQL providers.
     private static string Normalize(string t) => t.Replace(" ", "");
+
+    private async Task<List<MaterialCatalog>> LoadAllCatalogsAsync(CancellationToken ct) =>
+        await _db.MaterialCatalogs.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 
     public async Task<MaterialCatalog?> GetMaterialCatalogByTypeAsync(string materialType, CancellationToken ct = default)
     {
         var norm = Normalize(materialType);
-        return await _db.MaterialCatalogs.AsNoTracking()
-            .FirstOrDefaultAsync(m => m.MaterialType.Replace(" ", "") == norm, ct)
-            .ConfigureAwait(false);
+        var all = await LoadAllCatalogsAsync(ct).ConfigureAwait(false);
+        return all.FirstOrDefault(m => Normalize(m.MaterialType) == norm);
     }
 
     public async Task<IReadOnlyList<MaterialCatalog>> GetAllMaterialCatalogsAsync(CancellationToken ct = default)
-        => await _db.MaterialCatalogs.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+        => await LoadAllCatalogsAsync(ct).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<PanelStock>> GetStockByMaterialTypeAsync(string materialType, CancellationToken ct = default)
     {
-        var norm = Normalize(materialType);
-        var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType.Replace(" ", "") == norm)
-            .Select(m => m.Id)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        var catalog = await GetMaterialCatalogByTypeAsync(materialType, ct).ConfigureAwait(false);
+        if (catalog is null) return Array.Empty<PanelStock>();
         return await _db.PanelStocks.AsNoTracking()
-            .Where(s => catalogIds.Contains(s.MaterialCatalogId))
+            .Where(s => s.MaterialCatalogId == catalog.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }
@@ -51,14 +51,10 @@ public class InventoryRepository : IInventoryRepository
 
     public async Task<IReadOnlyList<Offcut>> GetAvailableOffcutsByMaterialTypeAsync(string materialType, CancellationToken ct = default)
     {
-        var norm = Normalize(materialType);
-        var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType.Replace(" ", "") == norm)
-            .Select(m => m.Id)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        var catalog = await GetMaterialCatalogByTypeAsync(materialType, ct).ConfigureAwait(false);
+        if (catalog is null) return Array.Empty<Offcut>();
         return await _db.Offcuts.AsNoTracking()
-            .Where(o => catalogIds.Contains(o.MaterialCatalogId) && o.Status == OffcutStatus.Available)
+            .Where(o => o.MaterialCatalogId == catalog.Id && o.Status == OffcutStatus.Available)
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }
@@ -75,14 +71,10 @@ public class InventoryRepository : IInventoryRepository
     public async Task<IReadOnlyList<StockMovement>> GetMovementsByMaterialTypeAndDateRangeAsync(
         string materialType, DateTime from, DateTime to, CancellationToken ct = default)
     {
-        var norm = Normalize(materialType);
-        var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType.Replace(" ", "") == norm)
-            .Select(m => m.Id)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        var catalog = await GetMaterialCatalogByTypeAsync(materialType, ct).ConfigureAwait(false);
+        if (catalog is null) return Array.Empty<StockMovement>();
         return await _db.StockMovements.AsNoTracking()
-            .Where(m => catalogIds.Contains(m.MaterialCatalogId) && m.OccurredAt >= from && m.OccurredAt <= to)
+            .Where(m => m.MaterialCatalogId == catalog.Id && m.OccurredAt >= from && m.OccurredAt <= to)
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }

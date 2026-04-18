@@ -132,5 +132,28 @@ public class InventoryRepositoryTests : IDisposable
         catalogs.Should().NotBeEmpty();
     }
 
+    // UI sends materialType without spaces (e.g. "MDF18mm") — repo must match "MDF 18mm"
+    [Fact]
+    public async Task GetMaterialCatalogByType_SpaceStripped_ShouldMatch()
+    {
+        var result = await _repo.GetMaterialCatalogByTypeAsync("MDF18mm");
+        result.Should().NotBeNull();
+        result!.MaterialType.Should().Be("MDF 18mm");
+    }
+
+    [Fact]
+    public async Task GetStockByMaterialType_SpaceStripped_ShouldReturnSameAsWithSpaces()
+    {
+        var stock = PanelStock.Create(_tenantId, _catalogId, 2800, 2070, StockType.FullPanel, 7, "C3");
+        await _repo.AddPanelStockAsync(stock);
+        await _repo.SaveChangesAsync();
+
+        var withSpaces    = await _repo.GetStockByMaterialTypeAsync("MDF 18mm");
+        var withoutSpaces = await _repo.GetStockByMaterialTypeAsync("MDF18mm");
+
+        withoutSpaces.Should().Contain(s => s.Id == stock.Id);
+        withoutSpaces.Count.Should().Be(withSpaces.Count);
+    }
+
     public void Dispose() => _db.Dispose();
 }

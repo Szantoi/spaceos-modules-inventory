@@ -15,18 +15,25 @@ public class InventoryRepository : IInventoryRepository
         _db = db;
     }
 
+    // Normalize: strip spaces so "MDF18mm" matches DB value "MDF 18mm"
+    private static string Normalize(string t) => t.Replace(" ", "");
+
     public async Task<MaterialCatalog?> GetMaterialCatalogByTypeAsync(string materialType, CancellationToken ct = default)
-        => await _db.MaterialCatalogs.AsNoTracking()
-            .FirstOrDefaultAsync(m => m.MaterialType == materialType, ct)
+    {
+        var norm = Normalize(materialType);
+        return await _db.MaterialCatalogs.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.MaterialType.Replace(" ", "") == norm, ct)
             .ConfigureAwait(false);
+    }
 
     public async Task<IReadOnlyList<MaterialCatalog>> GetAllMaterialCatalogsAsync(CancellationToken ct = default)
         => await _db.MaterialCatalogs.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<PanelStock>> GetStockByMaterialTypeAsync(string materialType, CancellationToken ct = default)
     {
+        var norm = Normalize(materialType);
         var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType == materialType)
+            .Where(m => m.MaterialType.Replace(" ", "") == norm)
             .Select(m => m.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
@@ -44,8 +51,9 @@ public class InventoryRepository : IInventoryRepository
 
     public async Task<IReadOnlyList<Offcut>> GetAvailableOffcutsByMaterialTypeAsync(string materialType, CancellationToken ct = default)
     {
+        var norm = Normalize(materialType);
         var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType == materialType)
+            .Where(m => m.MaterialType.Replace(" ", "") == norm)
             .Select(m => m.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
@@ -67,8 +75,9 @@ public class InventoryRepository : IInventoryRepository
     public async Task<IReadOnlyList<StockMovement>> GetMovementsByMaterialTypeAndDateRangeAsync(
         string materialType, DateTime from, DateTime to, CancellationToken ct = default)
     {
+        var norm = Normalize(materialType);
         var catalogIds = await _db.MaterialCatalogs.AsNoTracking()
-            .Where(m => m.MaterialType == materialType)
+            .Where(m => m.MaterialType.Replace(" ", "") == norm)
             .Select(m => m.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);

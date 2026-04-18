@@ -86,7 +86,7 @@ public sealed class ReservationCleanupWorker : BackgroundService
         var sw = Stopwatch.StartNew();
 
         await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<InventoryWorkerDbContext>();
 
         var expired = await db.Reservations
             .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt < DateTimeOffset.UtcNow)

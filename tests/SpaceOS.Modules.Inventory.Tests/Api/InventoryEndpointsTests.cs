@@ -126,7 +126,7 @@ public class InventoryEndpointsTests
     }
 
     [Fact]
-    public async Task RecordInbound_WithAuth_Returns200()
+    public async Task RecordInbound_WithAuth_Returns201()
     {
         var mediatorMock = new Mock<IMediator>();
         mediatorMock.Setup(m => m.Send(It.IsAny<RecordInboundCommand>(), It.IsAny<CancellationToken>()))
@@ -135,7 +135,20 @@ public class InventoryEndpointsTests
         var client = CreateAuthenticatedClient(mediatorMock);
         var payload = new { MaterialType = "MDF 18mm", Thickness = 18m, Area = 50m, PanelCount = 10, Reference = "PO-001", OccurredAt = DateTime.UtcNow };
         var response = await client.PostAsJsonAsync("/api/inventory/movements/inbound", payload);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task RecordInbound_UnknownMaterialType_Returns404()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        mediatorMock.Setup(m => m.Send(It.IsAny<RecordInboundCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.NotFound("Material type 'UNKNOWN' not found."));
+
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var payload = new { MaterialType = "UNKNOWN", Thickness = 18m, Area = 50m, PanelCount = 10, Reference = "PO-001", OccurredAt = DateTime.UtcNow };
+        var response = await client.PostAsJsonAsync("/api/inventory/movements/inbound", payload);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

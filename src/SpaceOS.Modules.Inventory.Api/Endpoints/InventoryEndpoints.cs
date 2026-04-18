@@ -73,7 +73,9 @@ public static class InventoryEndpoints
 
         var command = new RecordInboundCommand(tenantId, request.MaterialType, request.Thickness, request.Area, request.PanelCount, request.Reference, request.OccurredAt);
         var result = await mediator.Send(command, ct).ConfigureAwait(false);
-        return result.IsSuccess ? Results.Ok() : Results.BadRequest(result.Errors);
+        if (result.IsSuccess) return Results.Created();
+        if (result.Status == Ardalis.Result.ResultStatus.NotFound) return Results.NotFound(result.Errors);
+        return Results.BadRequest(result.Errors);
     }
 
     private static async Task<IResult> RecordOffcut(

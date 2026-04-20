@@ -28,6 +28,11 @@ public sealed class CuttingJobCompletedEventHandler
         if (notification.WastePercent <= 0m)
             return;
 
+        // v1 integration stub: CUTTING service sends zero dimensions until v1.5 ships real material data.
+        // Skip offcut creation when panel dimensions are unavailable — acknowledged without side effects.
+        if (notification.WidthMm <= 0m || notification.HeightMm <= 0m || notification.ThicknessMm <= 0m)
+            return;
+
         var totalVolume = Offcut.ComputeVolume(
             notification.WidthMm,
             notification.HeightMm,

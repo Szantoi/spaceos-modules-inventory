@@ -28,6 +28,7 @@ app.UseAuthorization();
 app.MapInventoryEndpoints();
 app.MapOffcutEndpoints();
 app.MapInternalInventoryEndpoints();
+app.MapInventoryIntegrationEndpoints();
 app.MapHealthChecks("/health");
 app.Run();
 

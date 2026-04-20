@@ -18,6 +18,10 @@ public interface IInventoryRepository
     Task AddOffcutAsync(Offcut offcut, CancellationToken ct = default);
     Task<Offcut?> GetOffcutByIdAsync(Guid id, CancellationToken ct = default);
 
+    // OffcutReservation
+    Task AddOffcutReservationAsync(OffcutReservation reservation, CancellationToken ct = default);
+    Task<OffcutReservation?> GetOffcutReservationByIdAsync(Guid id, CancellationToken ct = default);
+
     // StockMovement
     Task AddStockMovementAsync(StockMovement movement, CancellationToken ct = default);
     Task<IReadOnlyList<StockMovement>> GetMovementsByMaterialTypeAndDateRangeAsync(

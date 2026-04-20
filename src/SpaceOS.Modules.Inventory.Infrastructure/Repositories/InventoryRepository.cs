@@ -79,6 +79,12 @@ public class InventoryRepository : IInventoryRepository
             .ConfigureAwait(false);
     }
 
+    public async Task AddOffcutReservationAsync(OffcutReservation reservation, CancellationToken ct = default)
+        => await _db.OffcutReservations.AddAsync(reservation, ct).ConfigureAwait(false);
+
+    public async Task<OffcutReservation?> GetOffcutReservationByIdAsync(Guid id, CancellationToken ct = default)
+        => await _db.OffcutReservations.FindAsync(new object[] { id }, ct).ConfigureAwait(false);
+
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 }

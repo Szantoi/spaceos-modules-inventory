@@ -125,6 +125,20 @@ public class InventoryRepository : IInventoryRepository
     public async Task<IReadOnlyList<Offcut>> GetAllOffcutsAsync(CancellationToken ct = default)
         => await _db.Offcuts.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<Offcut>> GetOffcutsByOriginSheetIdAsync(Guid tenantId, Guid originSheetId, CancellationToken ct = default)
+        => await _db.Offcuts.AsNoTracking()
+            .Where(o => o.TenantId == tenantId && o.OriginCuttingSheetId == originSheetId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    public async Task<OffcutBatch?> GetOffcutBatchAsync(Guid tenantId, string sourceType, Guid sourceId, CancellationToken ct = default)
+        => await _db.OffcutBatches.AsNoTracking()
+            .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.SourceType == sourceType && b.SourceId == sourceId, ct)
+            .ConfigureAwait(false);
+
+    public async Task AddOffcutBatchAsync(OffcutBatch batch, CancellationToken ct = default)
+        => await _db.OffcutBatches.AddAsync(batch, ct).ConfigureAwait(false);
+
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 }

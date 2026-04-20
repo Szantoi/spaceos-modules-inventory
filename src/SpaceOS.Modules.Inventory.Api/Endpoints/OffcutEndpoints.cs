@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using HttpResult = Microsoft.AspNetCore.Http.IResult;
 using SpaceOS.Modules.Inventory.Application.Commands.ApproveOffcutReservation;
+using SpaceOS.Modules.Inventory.Application.Commands.RegisterOffcutBatch;
 using SpaceOS.Modules.Inventory.Application.Commands.ReserveOffcut;
 using SpaceOS.Modules.Inventory.Application.Commands.UseOffcutInJob;
 using SpaceOS.Modules.Inventory.Application.Queries.GetOffcutDetail;
@@ -23,6 +24,7 @@ public static class OffcutEndpoints
         group.MapGet("/",           GetOffcutList);
         group.MapGet("/stats/summary", GetStatsSummary);
         group.MapGet("/{offcutId:guid}", GetOffcutDetail);
+        group.MapPost("/batch",                               RegisterBatch);
         group.MapPost("/{offcutId:guid}/reserve",             ReserveOffcut);
         group.MapPost("/{offcutId:guid}/approve-reservation", ApproveReservation);
         group.MapPost("/{offcutId:guid}/use",                 UseOffcut);
@@ -125,6 +127,37 @@ public static class OffcutEndpoints
         };
     }
 
+    private static async Task<HttpResult> RegisterBatch(
+        RegisterOffcutBatchRequest? request,
+        HttpContext httpContext,
+        IMediator mediator,
+        CancellationToken ct)
+    {
+        var tenantId = GetTenantId(httpContext);
+        if (tenantId == Guid.Empty) return Results.Unauthorized();
+
+        if (request is null) return Results.BadRequest("Request body is required.");
+
+        if (request.Items is null || request.Items.Count == 0)
+            return Results.BadRequest("Items list cannot be empty.");
+
+        var command = new RegisterOffcutBatchCommand(
+            tenantId,
+            request.SourceType,
+            request.SourceId,
+            request.Items.Select(i => new OffcutItemDto(
+                i.MaterialCatalogId, i.MaterialCode, i.WidthMm, i.HeightMm, i.ThicknessMm)).ToList());
+
+        var result = await mediator.Send(command, ct).ConfigureAwait(false);
+
+        return result.Status switch
+        {
+            ResultStatus.Ok when result.Value.IsNew  => Results.Created("/api/inventory/offcuts/batch", result.Value),
+            ResultStatus.Ok                           => Results.Ok(result.Value),
+            _                                         => Results.BadRequest(result.Errors)
+        };
+    }
+
     private static Guid GetTenantId(HttpContext ctx)
     {
         var claim = ctx.User?.FindFirst("tid")?.Value;
@@ -135,3 +168,15 @@ public static class OffcutEndpoints
 public sealed record ReserveOffcutRequest(Guid JobId);
 public sealed record ApproveReservationRequest(Guid ReservationId);
 public sealed record UseOffcutRequest(Guid JobId);
+public sealed record RegisterOffcutBatchRequest(
+    string SourceType,
+    Guid SourceId,
+    IReadOnlyList<OffcutItemRequest> Items
+);
+public sealed record OffcutItemRequest(
+    Guid MaterialCatalogId,
+    string MaterialCode,
+    decimal WidthMm,
+    decimal HeightMm,
+    decimal ThicknessMm
+);

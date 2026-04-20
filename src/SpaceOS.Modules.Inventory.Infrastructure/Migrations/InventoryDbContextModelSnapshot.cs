@@ -158,6 +158,18 @@ namespace SpaceOS.Modules.Inventory.Infrastructure.Migrations
                  .OnDelete(DeleteBehavior.Cascade)
                  .IsRequired();
             });
+
+            modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.OffcutBatch", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                b.Property<DateTime>("CreatedAt").HasColumnType("timestamp with time zone");
+                b.Property<Guid>("SourceId").IsRequired().HasColumnType("uuid");
+                b.Property<string>("SourceType").IsRequired().HasMaxLength(50).HasColumnType("character varying(50)");
+                b.Property<Guid>("TenantId").HasColumnType("uuid");
+                b.HasKey("Id");
+                b.HasIndex("TenantId", "SourceType", "SourceId").IsUnique();
+                b.ToTable("OffcutBatches", "spaceos_inventory");
+            });
 #pragma warning restore 612, 618
         }
     }

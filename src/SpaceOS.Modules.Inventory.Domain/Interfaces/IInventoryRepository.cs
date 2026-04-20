@@ -28,6 +28,11 @@ public interface IInventoryRepository
         string? status, string? materialCode, decimal? minVolumeM3, DateTime? createdAfter,
         int page, int pageSize, CancellationToken ct = default);
     Task<IReadOnlyList<Offcut>> GetAllOffcutsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Offcut>> GetOffcutsByOriginSheetIdAsync(Guid tenantId, Guid originSheetId, CancellationToken ct = default);
+
+    // OffcutBatch (idempotency)
+    Task<OffcutBatch?> GetOffcutBatchAsync(Guid tenantId, string sourceType, Guid sourceId, CancellationToken ct = default);
+    Task AddOffcutBatchAsync(OffcutBatch batch, CancellationToken ct = default);
 
     // StockMovement
     Task AddStockMovementAsync(StockMovement movement, CancellationToken ct = default);

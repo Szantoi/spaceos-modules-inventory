@@ -65,16 +65,41 @@ namespace SpaceOS.Modules.Inventory.Infrastructure.Migrations
             {
                 b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
                 b.Property<DateTime>("CreatedAt").HasColumnType("timestamp with time zone");
+                b.Property<Guid?>("CuttingJobId").HasColumnType("uuid");
                 b.Property<decimal>("HeightMm").HasPrecision(10, 2).HasColumnType("numeric(10,2)");
+                b.Property<string>("MaterialCode").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
                 b.Property<Guid>("MaterialCatalogId").HasColumnType("uuid");
                 b.Property<Guid?>("OriginCuttingSheetId").HasColumnType("uuid");
                 b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+                b.Property<decimal>("ThicknessMm").HasPrecision(10, 2).HasColumnType("numeric(10,2)");
                 b.Property<Guid>("TenantId").HasColumnType("uuid");
+                b.Property<decimal>("VolumeM3").HasPrecision(18, 9).HasColumnType("numeric(18,9)");
+                b.Property<decimal>("WeightKg").HasPrecision(10, 3).HasColumnType("numeric(10,3)");
                 b.Property<decimal>("WidthMm").HasPrecision(10, 2).HasColumnType("numeric(10,2)");
+                b.Property<DateTime?>("UsedAt").HasColumnType("timestamp with time zone");
+                b.Property<Guid?>("UsedInJobId").HasColumnType("uuid");
                 b.HasKey("Id");
                 b.HasIndex("TenantId");
                 b.HasIndex("TenantId", "Status");
+                b.HasIndex("Status", "CreatedAt");
+                b.HasIndex("VolumeM3");
                 b.ToTable("Offcuts", "spaceos_inventory");
+            });
+
+            modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.OffcutReservation", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                b.Property<Guid>("OffcutId").IsRequired().HasColumnType("uuid");
+                b.Property<Guid>("JobId").IsRequired().HasColumnType("uuid");
+                b.Property<Guid>("TenantId").IsRequired().HasColumnType("uuid");
+                b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+                b.Property<DateTime>("CreatedAt").HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("ExpiresAt").IsRequired().HasColumnType("timestamp with time zone");
+                b.HasKey("Id");
+                b.HasIndex("OffcutId");
+                b.HasIndex("TenantId", "Status");
+                b.HasIndex("ExpiresAt");
+                b.ToTable("OffcutReservations", "spaceos_inventory");
             });
 
             modelBuilder.Entity("SpaceOS.Modules.Inventory.Domain.Aggregates.StockMovement", b =>

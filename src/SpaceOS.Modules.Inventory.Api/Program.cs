@@ -26,6 +26,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapInventoryEndpoints();
+app.MapOffcutEndpoints();
 app.MapInternalInventoryEndpoints();
 app.MapHealthChecks("/health");
 app.Run();

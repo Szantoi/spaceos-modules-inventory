@@ -85,6 +85,46 @@ public class InventoryRepository : IInventoryRepository
     public async Task<OffcutReservation?> GetOffcutReservationByIdAsync(Guid id, CancellationToken ct = default)
         => await _db.OffcutReservations.FindAsync(new object[] { id }, ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<OffcutReservation>> GetReservationsByOffcutIdAsync(Guid offcutId, CancellationToken ct = default)
+        => await _db.OffcutReservations.AsNoTracking()
+            .Where(r => r.OffcutId == offcutId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    public async Task<(IReadOnlyList<Offcut> Items, int Total)> GetOffcutPagedAsync(
+        string? status, string? materialCode, decimal? minVolumeM3, DateTime? createdAfter,
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.Offcuts.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<OffcutStatus>(status, ignoreCase: true, out var parsedStatus))
+            query = query.Where(o => o.Status == parsedStatus);
+
+        if (!string.IsNullOrWhiteSpace(materialCode))
+            query = query.Where(o => o.MaterialCode == materialCode);
+
+        if (minVolumeM3.HasValue)
+            query = query.Where(o => o.VolumeM3 >= minVolumeM3.Value);
+
+        if (createdAfter.HasValue)
+            query = query.Where(o => o.CreatedAt >= createdAfter.Value);
+
+        var total = await query.CountAsync(ct).ConfigureAwait(false);
+        var items = await query
+            .OrderByDescending(o => o.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyList<Offcut>> GetAllOffcutsAsync(CancellationToken ct = default)
+        => await _db.Offcuts.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 }

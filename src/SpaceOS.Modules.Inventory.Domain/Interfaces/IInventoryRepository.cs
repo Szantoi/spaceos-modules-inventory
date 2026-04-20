@@ -21,6 +21,13 @@ public interface IInventoryRepository
     // OffcutReservation
     Task AddOffcutReservationAsync(OffcutReservation reservation, CancellationToken ct = default);
     Task<OffcutReservation?> GetOffcutReservationByIdAsync(Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<OffcutReservation>> GetReservationsByOffcutIdAsync(Guid offcutId, CancellationToken ct = default);
+
+    // Offcut queries (v2)
+    Task<(IReadOnlyList<Offcut> Items, int Total)> GetOffcutPagedAsync(
+        string? status, string? materialCode, decimal? minVolumeM3, DateTime? createdAfter,
+        int page, int pageSize, CancellationToken ct = default);
+    Task<IReadOnlyList<Offcut>> GetAllOffcutsAsync(CancellationToken ct = default);
 
     // StockMovement
     Task AddStockMovementAsync(StockMovement movement, CancellationToken ct = default);

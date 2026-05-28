@@ -17,10 +17,12 @@ public sealed class InventoryWorkerDbContext : DbContext
 
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<ReservationItem> ReservationItems => Set<ReservationItem>();
+    public DbSet<InventoryReorderOutbox> InventoryReorderOutboxes => Set<InventoryReorderOutbox>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
         mb.ApplyConfiguration(new ReservationConfiguration());
         mb.ApplyConfiguration(new ReservationItemConfiguration());
+        mb.ApplyConfiguration(new InventoryReorderOutboxConfiguration());
     }
 }

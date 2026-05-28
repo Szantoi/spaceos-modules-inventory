@@ -60,6 +60,7 @@ app.MapInventoryEndpoints();
 app.MapOffcutEndpoints();
 app.MapInternalInventoryEndpoints();
 app.MapInventoryIntegrationEndpoints();
+app.MapProcurementReceiverEndpoints();
 app.MapHealthChecks("/health");
 app.Run();
 

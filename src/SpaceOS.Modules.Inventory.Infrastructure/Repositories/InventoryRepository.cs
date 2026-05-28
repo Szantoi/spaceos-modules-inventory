@@ -139,6 +139,15 @@ public class InventoryRepository : IInventoryRepository
     public async Task AddOffcutBatchAsync(OffcutBatch batch, CancellationToken ct = default)
         => await _db.OffcutBatches.AddAsync(batch, ct).ConfigureAwait(false);
 
+    public async Task AddReorderOutboxAsync(InventoryReorderOutbox outbox, CancellationToken ct = default)
+        => await _db.InventoryReorderOutboxes.AddAsync(outbox, ct).ConfigureAwait(false);
+
+    public async Task<int> GetTotalStockQuantityAsync(Guid tenantId, Guid materialCatalogId, CancellationToken ct = default)
+        => await _db.PanelStocks.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.MaterialCatalogId == materialCatalogId)
+            .SumAsync(s => s.Quantity, ct)
+            .ConfigureAwait(false);
+
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 }

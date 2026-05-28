@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ardalis.Result;
 using MediatR;
 using SpaceOS.Modules.Inventory.Domain.Aggregates;
@@ -30,6 +31,27 @@ public sealed class RecordConsumptionCommandHandler : IRequestHandler<RecordCons
             request.Reason);
 
         await _repository.AddStockMovementAsync(movement, ct).ConfigureAwait(false);
+
+        // Reorder alert: check current stock level against ReorderPoint.
+        // Both the movement record and the outbox row are saved in the same SaveChangesAsync call.
+        var totalStock = await _repository.GetTotalStockQuantityAsync(request.TenantId, catalog.Id, ct).ConfigureAwait(false);
+        if (totalStock <= catalog.ReorderPoint)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                tenantId = request.TenantId,
+                materialCode = catalog.MaterialType,
+                currentStock = (decimal)totalStock,
+                reorderPoint = (decimal)catalog.ReorderPoint,
+                suggestedQuantity = (decimal)catalog.SuggestedOrderQuantity,
+                preferredSupplierId = catalog.PreferredSupplierId,
+                unitOfMeasure = catalog.UnitOfMeasure,
+                alertedAt = DateTimeOffset.UtcNow
+            });
+            var outbox = InventoryReorderOutbox.Create(request.TenantId, payload);
+            await _repository.AddReorderOutboxAsync(outbox, ct).ConfigureAwait(false);
+        }
+
         await _repository.SaveChangesAsync(ct).ConfigureAwait(false);
 
         return Result.Success();

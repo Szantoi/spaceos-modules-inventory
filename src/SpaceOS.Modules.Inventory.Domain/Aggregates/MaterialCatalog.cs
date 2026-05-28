@@ -12,6 +12,10 @@ public class MaterialCatalog : AggregateRoot
     public decimal UnitCost { get; private set; }
     public string SupplierRef { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
+    public int ReorderPoint { get; private set; } = 5;
+    public int SuggestedOrderQuantity { get; private set; } = 10;
+    public string UnitOfMeasure { get; private set; } = "pcs";
+    public Guid? PreferredSupplierId { get; private set; }
 
     private MaterialCatalog() { }
 

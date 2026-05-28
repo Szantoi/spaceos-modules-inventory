@@ -38,6 +38,14 @@ public static class ServiceCollectionExtensions
         // Worker infrastructure
         services.AddSingleton<IWorkerHeartbeatStore, InMemoryWorkerHeartbeatStore>();
         services.AddHostedService<ReservationCleanupWorker>();
+        services.AddHostedService<ReorderAlertWorker>();
+
+        // HttpClient for ReorderAlertWorker outbound calls to Procurement
+        services.AddHttpClient("inventory-reorder-alert-worker")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false
+            });
 
         services.AddHealthChecks()
             .AddCheck<InventoryHealthCheck>("inventory");

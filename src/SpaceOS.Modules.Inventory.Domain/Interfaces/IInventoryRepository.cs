@@ -39,5 +39,11 @@ public interface IInventoryRepository
     Task<IReadOnlyList<StockMovement>> GetMovementsByMaterialTypeAndDateRangeAsync(
         string materialType, DateTime from, DateTime to, CancellationToken ct = default);
 
+    // ReorderOutbox
+    Task AddReorderOutboxAsync(InventoryReorderOutbox outbox, CancellationToken ct = default);
+
+    // Stock aggregation
+    Task<int> GetTotalStockQuantityAsync(Guid tenantId, Guid materialCatalogId, CancellationToken ct = default);
+
     Task SaveChangesAsync(CancellationToken ct = default);
 }

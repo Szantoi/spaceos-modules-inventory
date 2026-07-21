@@ -16,6 +16,7 @@ using SpaceOS.Modules.Inventory.Application.Commands.ReserveOffcut;
 using SpaceOS.Modules.Inventory.Application.Commands.UseOffcutInJob;
 using SpaceOS.Modules.Inventory.Application.Queries.GetOffcutDetail;
 using SpaceOS.Modules.Inventory.Application.Queries.GetOffcutList;
+using SpaceOS.Modules.Inventory.Application.Queries.GetOffcuts;
 using SpaceOS.Modules.Inventory.Application.Queries.GetOffcutStatsSummary;
 using Xunit;
 
@@ -78,6 +79,61 @@ public class OffcutEndpointsTests
         await CreateClient(m).GetAsync("/api/inventory/offcuts/?status=Available&materialCode=MDF18mm");
         captured!.Status.Should().Be("Available");
         captured.MaterialCode.Should().Be("MDF18mm");
+    }
+
+    // ── GET /offcuts — legacy `materialType` compatibility branch ───────────────
+    // (WORLDS-INV-OFFCUT-ROUTEFIX: the old InventoryEndpoints.GetOffcuts mapping was removed
+    // because it duplicated this exact route; SpaceOS.Modules.Cutting's HTTP IInventoryProvider
+    // adapter still calls GET /api/inventory/offcuts?materialType=... expecting a flat array,
+    // so GetOffcutList now serves that shape itself when `materialType` is present.)
+
+    [Fact]
+    public async Task GetList_LegacyMaterialTypeParam_ReturnsFlatArrayFromLegacyQuery()
+    {
+        var m = new Mock<IMediator>();
+        m.Setup(x => x.Send(It.IsAny<GetOffcutsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<OffcutResponse>>.Success(new List<OffcutResponse>()));
+
+        var response = await CreateClient(m).GetAsync("/api/inventory/offcuts?materialType=MDF+18mm");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        m.Verify(x => x.Send(It.Is<GetOffcutsQuery>(q => q.MaterialType == "MDF 18mm"), It.IsAny<CancellationToken>()), Times.Once);
+        m.Verify(x => x.Send(It.IsAny<GetOffcutListQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ── GET /offcuts — controlled 400s for invalid filter/page values ───────────
+
+    [Fact]
+    public async Task GetList_UnknownStatus_Returns400()
+    {
+        var m = new Mock<IMediator>();
+        var response = await CreateClient(m).GetAsync("/api/inventory/offcuts?status=NotARealStatus");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        m.Verify(x => x.Send(It.IsAny<GetOffcutListQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetList_ZeroPage_Returns400()
+    {
+        var m = new Mock<IMediator>();
+        var response = await CreateClient(m).GetAsync("/api/inventory/offcuts?page=0");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetList_PageSizeTooLarge_Returns400()
+    {
+        var m = new Mock<IMediator>();
+        var response = await CreateClient(m).GetAsync("/api/inventory/offcuts?pageSize=101");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetList_NegativeMinVolume_Returns400()
+    {
+        var m = new Mock<IMediator>();
+        var response = await CreateClient(m).GetAsync("/api/inventory/offcuts?minVolumeM3=-0.5");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     // ── GET /offcuts/stats/summary ────────────────────────────────────────────

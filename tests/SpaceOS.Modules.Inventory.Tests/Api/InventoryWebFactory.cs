@@ -13,7 +13,7 @@ namespace SpaceOS.Modules.Inventory.Tests.Api;
 /// TenantSessionInterceptor is internal — not referenced directly;
 /// the in-memory DbContext is registered fresh without it.
 /// </summary>
-public sealed class InventoryWebFactory : WebApplicationFactory<Program>
+public class InventoryWebFactory : WebApplicationFactory<Program>
 {
     // Each factory instance gets its own isolated DB so parallel tests don't collide.
     private readonly string _dbName = $"InventoryTest-{Guid.NewGuid()}";

@@ -15,7 +15,6 @@ using SpaceOS.Modules.Inventory.Application.Commands.RecordConsumption;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordInbound;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordOffcut;
 using SpaceOS.Modules.Inventory.Application.Queries.GetConsumptionTrend;
-using SpaceOS.Modules.Inventory.Application.Queries.GetOffcuts;
 using SpaceOS.Modules.Inventory.Application.Queries.GetStock;
 using Xunit;
 
@@ -60,17 +59,10 @@ public class InventoryEndpointsTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Fact]
-    public async Task GetOffcuts_Returns200()
-    {
-        var mediatorMock = new Mock<IMediator>();
-        mediatorMock.Setup(m => m.Send(It.IsAny<GetOffcutsQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<IReadOnlyList<OffcutResponse>>.Success(new List<OffcutResponse>()));
-
-        var client = CreateAuthenticatedClient(mediatorMock);
-        var response = await client.GetAsync("/api/inventory/offcuts?materialType=MDF+18mm");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
+    // NOTE (WORLDS-INV-OFFCUT-ROUTEFIX): GET /api/inventory/offcuts is no longer mapped here —
+    // it moved to OffcutEndpoints.GetOffcutList (sole route owner; see OffcutEndpointsTests.cs
+    // and OffcutRouteRegistrationTests.cs for coverage, including the materialType legacy
+    // compatibility branch that used to live in this file).
 
     [Fact]
     public async Task GetConsumptionTrend_Returns200()

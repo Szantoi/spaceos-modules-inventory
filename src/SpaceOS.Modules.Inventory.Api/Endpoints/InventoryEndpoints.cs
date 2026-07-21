@@ -8,7 +8,6 @@ using SpaceOS.Modules.Inventory.Application.Commands.RecordInbound;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordOffcut;
 using SpaceOS.Modules.Inventory.Application.Handlers;
 using SpaceOS.Modules.Inventory.Application.Queries.GetConsumptionTrend;
-using SpaceOS.Modules.Inventory.Application.Queries.GetOffcuts;
 using SpaceOS.Modules.Inventory.Application.Queries.GetStock;
 
 namespace SpaceOS.Modules.Inventory.Api.Endpoints;
@@ -21,7 +20,13 @@ public static class InventoryEndpoints
             .RequireAuthorization("ManufacturerOnly");
 
         group.MapGet("/stock", GetStock);
-        group.MapGet("/offcuts", GetOffcuts);
+        // NOTE (WORLDS-INV-OFFCUT-ROUTEFIX): the GET /offcuts mapping that used to live here
+        // was removed — it duplicated OffcutEndpoints.GetOffcutList on the exact same route
+        // (GET /api/inventory/offcuts) and caused a live AmbiguousMatchException. The paginated
+        // OffcutEndpoints.GetOffcutList is now the sole owner of that route; it also serves the
+        // old flat-array shape for the `materialType` query param for backward compatibility
+        // (see OffcutEndpoints.cs). GetOffcutsQuery/GetOffcutsQueryHandler are kept — they are
+        // still used in-process by InventoryProviderAdapter.IInventoryProvider.
         group.MapPost("/movements/consumption", RecordConsumption);
         group.MapPost("/movements/inbound", RecordInbound);
         group.MapPost("/movements/offcut", RecordOffcut);
@@ -43,16 +48,6 @@ public static class InventoryEndpoints
         var query = new GetStockQuery(materialType ?? "MDF 18mm");
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
         return result.IsSuccess ? Results.Ok(result.Value) : Results.NotFound(result.Errors);
-    }
-
-    private static async Task<IResult> GetOffcuts(
-        string? materialType,
-        IMediator mediator,
-        CancellationToken ct)
-    {
-        var query = new GetOffcutsQuery(materialType ?? string.Empty);
-        var result = await mediator.Send(query, ct).ConfigureAwait(false);
-        return result.IsSuccess ? Results.Ok(result.Value) : Results.Ok(Array.Empty<object>());
     }
 
     private static async Task<IResult> RecordConsumption(

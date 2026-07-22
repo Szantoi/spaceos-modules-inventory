@@ -1,4 +1,6 @@
 using SpaceOS.Modules.Inventory.Domain.Aggregates;
+using SpaceOS.Modules.Inventory.Domain.Enums;
+using SpaceOS.Modules.Inventory.Domain.ReadModels;
 
 namespace SpaceOS.Modules.Inventory.Domain.Interfaces;
 
@@ -44,6 +46,18 @@ public interface IInventoryRepository
 
     // Stock aggregation
     Task<int> GetTotalStockQuantityAsync(Guid tenantId, Guid materialCatalogId, CancellationToken ct = default);
+
+    // Warehouse read model (WORLDS-INV-READ-API): tenant + filter scoping done at the SQL
+    // level (join + GroupBy on PanelStock/MaterialCatalog) — never the whole table into memory.
+    Task<(IReadOnlyList<StockCatalogAggregate> Items, int Total)> GetStockPageAsync(
+        Guid tenantId, string? materialType, string? q, int page, int pageSize, CancellationToken ct = default);
+
+    Task<IReadOnlyList<StockCatalogAggregate>> GetAllStockAggregatesAsync(
+        Guid tenantId, CancellationToken ct = default);
+
+    Task<(IReadOnlyList<StockMovement> Items, int Total)> GetMovementsPageAsync(
+        Guid tenantId, string? materialType, MovementType? type, DateTime? from, DateTime? to,
+        int page, int pageSize, CancellationToken ct = default);
 
     Task SaveChangesAsync(CancellationToken ct = default);
 }

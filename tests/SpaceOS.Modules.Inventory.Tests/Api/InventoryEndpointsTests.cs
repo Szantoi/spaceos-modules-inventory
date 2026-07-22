@@ -15,7 +15,9 @@ using SpaceOS.Modules.Inventory.Application.Commands.RecordConsumption;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordInbound;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordOffcut;
 using SpaceOS.Modules.Inventory.Application.Queries.GetConsumptionTrend;
-using SpaceOS.Modules.Inventory.Application.Queries.GetStock;
+using SpaceOS.Modules.Inventory.Application.Queries.GetInventorySummary;
+using SpaceOS.Modules.Inventory.Application.Queries.GetMovementList;
+using SpaceOS.Modules.Inventory.Application.Queries.GetStockList;
 using Xunit;
 
 namespace SpaceOS.Modules.Inventory.Tests.Api;
@@ -47,15 +49,120 @@ public class InventoryEndpointsTests
         return client;
     }
 
+    // ── GET /stock (WORLDS-INV-READ-API — paginated read model) ────────────────
+    // NOTE: this REPLACES the old single-materialType GetStockQuery contract on this route.
+    // GetStockQuery/StockLevelResponse still exist and are exercised elsewhere (they remain the
+    // in-process IInventoryProvider contract used by InventoryProviderAdapter), just no longer
+    // reachable over HTTP here — see GetStockQueryHandlerTests.cs for that coverage, and
+    // StockMovementSummaryEndpointsTests.cs for the real tenant-scoped integration tests of the
+    // new endpoints.
+
     [Fact]
-    public async Task GetStock_WithValidMaterial_Returns200()
+    public async Task GetStockList_Returns200WithPagedResult()
     {
         var mediatorMock = new Mock<IMediator>();
-        mediatorMock.Setup(m => m.Send(It.IsAny<GetStockQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<StockLevelResponse>.Success(new StockLevelResponse("MDF 18mm", 5, 2800, 2070, 2)));
+        mediatorMock.Setup(m => m.Send(It.IsAny<GetStockListQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<StockListResponse>.Success(
+                new StockListResponse(new List<StockListItem>(), 0, 1, 20)));
 
         var client = CreateAuthenticatedClient(mediatorMock);
         var response = await client.GetAsync("/api/inventory/stock?materialType=MDF+18mm");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetStockList_ZeroPage_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/stock?page=0");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        mediatorMock.Verify(m => m.Send(It.IsAny<GetStockListQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetStockList_PageSizeTooLarge_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/stock?pageSize=101");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetStockList_PageSizeZero_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/stock?pageSize=0");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    // ── GET /movements (WORLDS-INV-READ-API) ────────────────────────────────────
+
+    [Fact]
+    public async Task GetMovements_Returns200WithPagedResult()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        mediatorMock.Setup(m => m.Send(It.IsAny<GetMovementListQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<MovementListResponse>.Success(
+                new MovementListResponse(new List<MovementListItem>(), 0, 1, 20)));
+
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/movements");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetMovements_UnknownType_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/movements?type=NotARealType");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        mediatorMock.Verify(m => m.Send(It.IsAny<GetMovementListQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetMovements_InvalidFromDate_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/movements?from=not-a-date");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetMovements_FromAfterTo_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync(
+            "/api/inventory/movements?from=2026-07-20T00:00:00Z&to=2026-07-01T00:00:00Z");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetMovements_PageSizeTooLarge_Returns400()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/movements?pageSize=999");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    // ── GET /summary (WORLDS-INV-READ-API) ──────────────────────────────────────
+
+    [Fact]
+    public async Task GetSummary_Returns200()
+    {
+        var mediatorMock = new Mock<IMediator>();
+        mediatorMock.Setup(m => m.Send(It.IsAny<GetInventorySummaryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<InventorySummaryResponse>.Success(
+                new InventorySummaryResponse(0, new List<QuantityByUnit>(), 0, 0m, DateTime.UtcNow)));
+
+        var client = CreateAuthenticatedClient(mediatorMock);
+        var response = await client.GetAsync("/api/inventory/summary");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -156,15 +263,7 @@ public class InventoryEndpointsTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Fact]
-    public async Task GetStock_ReturnsNotFound_WhenMaterialMissing()
-    {
-        var mediatorMock = new Mock<IMediator>();
-        mediatorMock.Setup(m => m.Send(It.IsAny<GetStockQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<StockLevelResponse>.NotFound("Not found"));
-
-        var client = CreateAuthenticatedClient(mediatorMock);
-        var response = await client.GetAsync("/api/inventory/stock?materialType=NONEXISTENT");
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
+    // NOTE: the old GetStock_ReturnsNotFound_WhenMaterialMissing test is gone — the new
+    // GetStockList contract is list-shaped (unknown/no-match materialType filters return 200
+    // with an empty page, not 404; there is no single-resource "not found" concept for a list).
 }

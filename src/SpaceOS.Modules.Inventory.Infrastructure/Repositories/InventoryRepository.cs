@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SpaceOS.Modules.Inventory.Domain.Aggregates;
 using SpaceOS.Modules.Inventory.Domain.Enums;
 using SpaceOS.Modules.Inventory.Domain.Interfaces;
+using SpaceOS.Modules.Inventory.Domain.ReadModels;
 using SpaceOS.Modules.Inventory.Infrastructure.Persistence;
 
 namespace SpaceOS.Modules.Inventory.Infrastructure.Repositories;
@@ -147,6 +148,121 @@ public class InventoryRepository : IInventoryRepository
             .Where(s => s.TenantId == tenantId && s.MaterialCatalogId == materialCatalogId)
             .SumAsync(s => s.Quantity, ct)
             .ConfigureAwait(false);
+
+    // ── Warehouse read model (WORLDS-INV-READ-API) ─────────────────────────────
+    // Tenant + filter scoping (join + Where) happens entirely in SQL — the query below never
+    // pulls the whole PanelStocks table into memory: only the tenant's own, already
+    // materialType/q-filtered rows are fetched. Grouping/summing that small, per-tenant result
+    // set client-side is a deliberate trade-off — EF Core's InMemory provider (used by this
+    // module's tests) cannot translate GroupBy+conditional-Sum-in-Select-constructor to a
+    // compiled query (verified: throws InvalidOperationException at runtime), and this shape
+    // keeps behaviour identical between InMemory and Npgsql instead of relying on
+    // provider-specific translation quirks.
+    private async Task<List<StockRow>> FetchScopedStockRowsAsync(
+        Guid tenantId, string? materialType, string? q, CancellationToken ct)
+    {
+        var query =
+            from s in _db.PanelStocks.AsNoTracking()
+            join c in _db.MaterialCatalogs.AsNoTracking() on s.MaterialCatalogId equals c.Id
+            where s.TenantId == tenantId
+            select new StockRow(
+                c.Id, c.MaterialType, c.UnitOfMeasure, c.UnitCost, c.ReorderPoint,
+                c.Description, c.SupplierRef, s.StockType, s.Quantity);
+
+        if (!string.IsNullOrWhiteSpace(materialType))
+        {
+            var norm = Normalize(materialType);
+            query = query.Where(x => x.MaterialType.Replace(" ", "") == norm);
+        }
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var needle = q.ToLower();
+            query = query.Where(x =>
+                x.MaterialType.ToLower().Contains(needle) ||
+                x.Description.ToLower().Contains(needle) ||
+                x.SupplierRef.ToLower().Contains(needle));
+        }
+
+        return await query.ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    // Flat, SQL-projected (join + Where translated to a single query) row — grouped/summed
+    // client-side afterwards in BuildAggregates. Description/SupplierRef only exist to support
+    // the `q` free-text filter above; they are not part of the final response DTO.
+    private sealed record StockRow(
+        Guid MaterialCatalogId, string MaterialType, string UnitOfMeasure, decimal UnitCost, int ReorderPoint,
+        string Description, string SupplierRef, StockType StockType, int Quantity);
+
+    private static List<StockCatalogAggregate> BuildAggregates(IEnumerable<StockRow> rows) =>
+        rows
+            .GroupBy(r => new { r.MaterialCatalogId, r.MaterialType, r.UnitOfMeasure, r.UnitCost, r.ReorderPoint })
+            .Select(g => new StockCatalogAggregate(
+                g.Key.MaterialCatalogId,
+                g.Key.MaterialType,
+                g.Key.UnitOfMeasure,
+                g.Where(r => r.StockType == StockType.FullPanel).Sum(r => r.Quantity),
+                g.Where(r => r.StockType == StockType.Offcut).Sum(r => r.Quantity),
+                g.Sum(r => r.Quantity),
+                g.Key.UnitCost,
+                g.Key.ReorderPoint))
+            .OrderBy(a => a.MaterialType).ThenBy(a => a.MaterialCatalogId)
+            .ToList();
+
+    public async Task<(IReadOnlyList<StockCatalogAggregate> Items, int Total)> GetStockPageAsync(
+        Guid tenantId, string? materialType, string? q, int page, int pageSize, CancellationToken ct = default)
+    {
+        var rows = await FetchScopedStockRowsAsync(tenantId, materialType, q, ct).ConfigureAwait(false);
+        var aggregates = BuildAggregates(rows);
+
+        var total = aggregates.Count;
+        var items = aggregates.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyList<StockCatalogAggregate>> GetAllStockAggregatesAsync(
+        Guid tenantId, CancellationToken ct = default)
+    {
+        var rows = await FetchScopedStockRowsAsync(tenantId, materialType: null, q: null, ct).ConfigureAwait(false);
+        return BuildAggregates(rows);
+    }
+
+    public async Task<(IReadOnlyList<StockMovement> Items, int Total)> GetMovementsPageAsync(
+        Guid tenantId, string? materialType, MovementType? type, DateTime? from, DateTime? to,
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.StockMovements.AsNoTracking().Where(m => m.TenantId == tenantId);
+
+        if (!string.IsNullOrWhiteSpace(materialType))
+        {
+            var norm = Normalize(materialType);
+            query = query.Where(m => _db.MaterialCatalogs
+                .Any(c => c.Id == m.MaterialCatalogId && c.MaterialType.Replace(" ", "") == norm));
+        }
+
+        if (type.HasValue)
+            query = query.Where(m => m.MovementType == type.Value);
+
+        if (from.HasValue)
+            query = query.Where(m => m.OccurredAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(m => m.OccurredAt <= to.Value);
+
+        var total = await query.CountAsync(ct).ConfigureAwait(false);
+
+        // Deterministic sort required by contract: occurredAt desc, id desc.
+        var items = await query
+            .OrderByDescending(m => m.OccurredAt)
+            .ThenByDescending(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return (items, total);
+    }
 
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct).ConfigureAwait(false);

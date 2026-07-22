@@ -8,18 +8,36 @@ using SpaceOS.Modules.Inventory.Application.Commands.RecordInbound;
 using SpaceOS.Modules.Inventory.Application.Commands.RecordOffcut;
 using SpaceOS.Modules.Inventory.Application.Handlers;
 using SpaceOS.Modules.Inventory.Application.Queries.GetConsumptionTrend;
-using SpaceOS.Modules.Inventory.Application.Queries.GetStock;
+using SpaceOS.Modules.Inventory.Application.Queries.GetInventorySummary;
+using SpaceOS.Modules.Inventory.Application.Queries.GetMovementList;
+using SpaceOS.Modules.Inventory.Application.Queries.GetStockList;
+using SpaceOS.Modules.Inventory.Domain.Enums;
 
 namespace SpaceOS.Modules.Inventory.Api.Endpoints;
 
 public static class InventoryEndpoints
 {
+    // Pagination policy (WORLDS-INV-READ-API): pageSize outside [1, MaxPageSize] -> 400
+    // (not silently clamped). Mirrors the existing OffcutEndpoints.GetOffcutList convention
+    // so the whole module has one pagination contract.
+    private const int MaxPageSize = 100;
+    private const int DefaultPageSize = 20;
+
     public static IEndpointRouteBuilder MapInventoryEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/inventory")
             .RequireAuthorization("ManufacturerOnly");
 
-        group.MapGet("/stock", GetStock);
+        // WORLDS-INV-READ-API: single paginated/filterable read model replacing the warehouse
+        // portal's 7 hardcoded per-materialType calls. This REPLACES the old GET /stock
+        // contract (single materialType -> single StockLevelResponse); that old query/handler
+        // (GetStockQuery/GetStockQueryHandler/StockLevelResponse) is kept as-is because it is
+        // still used in-process by InventoryProviderAdapter.IInventoryProvider — it is just no
+        // longer reachable over this HTTP route.
+        group.MapGet("/stock", GetStockList);
+        group.MapGet("/movements", GetMovements);
+        group.MapGet("/summary", GetSummary);
+
         // NOTE (WORLDS-INV-OFFCUT-ROUTEFIX): the GET /offcuts mapping that used to live here
         // was removed — it duplicated OffcutEndpoints.GetOffcutList on the exact same route
         // (GET /api/inventory/offcuts) and caused a live AmbiguousMatchException. The paginated
@@ -40,14 +58,100 @@ public static class InventoryEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetStock(
-        string? materialType,
+    private static async Task<IResult> GetStockList(
+        HttpContext httpContext,
+        IMediator mediator,
+        CancellationToken ct,
+        string? materialType = null,
+        string? q = null,
+        int page = 1,
+        int pageSize = DefaultPageSize)
+    {
+        var tenantId = GetTenantId(httpContext);
+        if (tenantId == Guid.Empty) return Results.Unauthorized();
+
+        if (page < 1)
+            return Results.BadRequest("page must be >= 1.");
+        if (pageSize is < 1 or > MaxPageSize)
+            return Results.BadRequest($"pageSize must be between 1 and {MaxPageSize}.");
+
+        var query = new GetStockListQuery(tenantId, materialType, q, page, pageSize);
+        var result = await mediator.Send(query, ct).ConfigureAwait(false);
+        return Results.Ok(result.Value);
+    }
+
+    private static async Task<IResult> GetMovements(
+        HttpContext httpContext,
+        IMediator mediator,
+        CancellationToken ct,
+        string? materialType = null,
+        string? type = null,
+        string? from = null,
+        string? to = null,
+        int page = 1,
+        int pageSize = DefaultPageSize)
+    {
+        var tenantId = GetTenantId(httpContext);
+        if (tenantId == Guid.Empty) return Results.Unauthorized();
+
+        if (page < 1)
+            return Results.BadRequest("page must be >= 1.");
+        if (pageSize is < 1 or > MaxPageSize)
+            return Results.BadRequest($"pageSize must be between 1 and {MaxPageSize}.");
+
+        MovementType? movementType = null;
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            if (!Enum.TryParse<MovementType>(type, ignoreCase: true, out var parsedType))
+                return Results.BadRequest(
+                    $"Unknown movement type: '{type}'. Valid values: {string.Join(", ", Enum.GetNames<MovementType>())}.");
+            movementType = parsedType;
+        }
+
+        if (!TryParseDate(from, "from", out var fromDate, out var fromError))
+            return Results.BadRequest(fromError);
+        if (!TryParseDate(to, "to", out var toDate, out var toError))
+            return Results.BadRequest(toError);
+
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+            return Results.BadRequest("'from' must be earlier than or equal to 'to'.");
+
+        var query = new GetMovementListQuery(tenantId, materialType, movementType, fromDate, toDate, page, pageSize);
+        var result = await mediator.Send(query, ct).ConfigureAwait(false);
+        return Results.Ok(result.Value);
+    }
+
+    private static async Task<IResult> GetSummary(
+        HttpContext httpContext,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetStockQuery(materialType ?? "MDF 18mm");
-        var result = await mediator.Send(query, ct).ConfigureAwait(false);
-        return result.IsSuccess ? Results.Ok(result.Value) : Results.NotFound(result.Errors);
+        var tenantId = GetTenantId(httpContext);
+        if (tenantId == Guid.Empty) return Results.Unauthorized();
+
+        var result = await mediator.Send(new GetInventorySummaryQuery(tenantId), ct).ConfigureAwait(false);
+        return Results.Ok(result.Value);
+    }
+
+    private static bool TryParseDate(string? raw, string paramName, out DateTime? parsed, out string? error)
+    {
+        parsed = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(raw))
+            return true;
+
+        if (!DateTime.TryParse(
+                raw,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                out var value))
+        {
+            error = $"Invalid '{paramName}' date: '{raw}'.";
+            return false;
+        }
+
+        parsed = value;
+        return true;
     }
 
     private static async Task<IResult> RecordConsumption(

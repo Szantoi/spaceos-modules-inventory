@@ -6,7 +6,7 @@
 ```bash
 # 0. Datahaven státusz regisztráció — jelezd hogy dolgozol
 curl -X POST https://datahaven.joinerytech.hu/api/terminal/status \
-  -H "Authorization: Bearer dev-token-spaceos-dashboard-2026" \
+  -H "Authorization: Bearer $DASHBOARD_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "terminal": "inventory",
@@ -23,7 +23,7 @@ grep -l "status: UNREAD" /opt/spaceos/docs/mailbox/inventory/inbox/*.md 2>/dev/n
 ```bash
 # Datahaven státusz regisztráció — jelezd hogy befejeztél
 curl -X POST https://datahaven.joinerytech.hu/api/terminal/status \
-  -H "Authorization: Bearer dev-token-spaceos-dashboard-2026" \
+  -H "Authorization: Bearer $DASHBOARD_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"terminal":"inventory","status":"idle"}'
 ```

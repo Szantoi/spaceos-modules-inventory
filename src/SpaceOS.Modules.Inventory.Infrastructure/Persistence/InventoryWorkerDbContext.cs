@@ -7,8 +7,9 @@ namespace SpaceOS.Modules.Inventory.Infrastructure.Persistence;
 /// <summary>
 /// Dedicated DbContext for background worker operations.
 /// Does NOT register <c>TenantSessionInterceptor</c> — connects via the
-/// <c>spaceos_inventory_worker</c> role (ADR-024: BYPASSRLS) so the worker
-/// can process expired reservations across all tenants without GUC contamination.
+/// <c>spaceos_inventory_worker</c> role (NOBYPASSRLS). Cross-tenant cleanup and
+/// claiming are exposed only as fixed SECURITY DEFINER procedures; direct writes
+/// must run in an explicit app.current_tenant_id transaction scope.
 /// </summary>
 public sealed class InventoryWorkerDbContext : DbContext
 {

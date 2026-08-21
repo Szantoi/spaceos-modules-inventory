@@ -88,33 +88,52 @@ public sealed class ReservationCleanupWorker : BackgroundService
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<InventoryWorkerDbContext>();
 
-        var expired = await db.Reservations
-            .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt < DateTimeOffset.UtcNow)
-            .Take(_batchSize)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        int expiredCount = 0;
 
-        if (expired.Count == 0)
+        if (db.Database.IsRelational())
         {
-            _logger.LogDebug("ReservationCleanupWorker: no expired reservations found");
+            var result = await db.Database
+                .SqlQueryRaw<int>("SELECT spaceos_inventory.cleanup_expired_reservations({0}) AS \"Value\"", _batchSize)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+
+            expiredCount = result.FirstOrDefault();
+
+            if (expiredCount > 0)
+            {
+                _logger.LogInformation(
+                    "ReservationCleanupWorker: marked {Count} reservation(s) as Expired via SECURITY DEFINER procedure",
+                    expiredCount);
+            }
         }
         else
         {
-            foreach (var reservation in expired)
+            var expired = await db.Reservations
+                .Where(r => r.Status == ReservationStatus.Active && r.ExpiresAt < DateTimeOffset.UtcNow)
+                .Take(_batchSize)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+
+            expiredCount = expired.Count;
+
+            if (expired.Count > 0)
             {
-                reservation.MarkExpired(isWorkerContext: true);
+                foreach (var reservation in expired)
+                {
+                    reservation.MarkExpired(isWorkerContext: true);
+                }
+
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+                _logger.LogInformation(
+                    "ReservationCleanupWorker: marked {Count} reservation(s) as Expired",
+                    expired.Count);
             }
-
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-
-            _logger.LogInformation(
-                "ReservationCleanupWorker: marked {Count} reservation(s) as Expired",
-                expired.Count);
         }
 
         sw.Stop();
 
-        ReservationMetrics.ReservationsExpired.Add(expired.Count);
+        ReservationMetrics.ReservationsExpired.Add(expiredCount);
         ReservationMetrics.CleanupIterationMs.Record(sw.Elapsed.TotalMilliseconds);
 
         await _heartbeat.TickAsync(WorkerName, ct).ConfigureAwait(false);

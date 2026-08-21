@@ -7,18 +7,22 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="FluentAssertions" Version="6.12.2" />
     <PackageReference Include="Moq" Version="4.20.72" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.11" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
+    <PackageReference Include="Npgsql" Version="9.0.0" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.14.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SpaceOS.Modules.Inventory.Domain/SpaceOS.Modules.Inventory.Domain.csproj" />
     <ProjectReference Include="../../src/SpaceOS.Modules.Inventory.Application/SpaceOS.Modules.Inventory.Application.csproj" />
     <ProjectReference Include="../../src/SpaceOS.Modules.Inventory.Infrastructure/SpaceOS.Modules.Inventory.Infrastructure.csproj" />
     <ProjectReference Include="../../src/SpaceOS.Modules.Inventory.Api/SpaceOS.Modules.Inventory.Api.csproj" />
+    <ProjectReference Include="../../../spaceos-modules-hosting/tests/SpaceOS.Modules.Hosting.RlsFixtures/SpaceOS.Modules.Hosting.RlsFixtures.csproj" />
   </ItemGroup>
 </Project>
